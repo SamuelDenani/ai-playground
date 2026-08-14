@@ -1,5 +1,5 @@
 import type { Cart, CartLine, Coupon, CouponOutcome, CouponRejectionReason, ProductCategory } from '../domain/types.js';
-import { lineSubtotalCents } from '../cart/cart.js';
+import { lineSubtotalCents, subtotalCents } from '../cart/cart.js';
 import { applyPercent, sumCents } from '../utils/money.js';
 
 export class CouponError extends Error {
@@ -63,6 +63,10 @@ export function redeemCoupon(
   const windowReason = windowRejection(coupon, nowMs);
   if (windowReason) {
     return reject(normalized, windowReason);
+  }
+
+  if (coupon.minSubtotalCents !== undefined && subtotalCents(cart) < coupon.minSubtotalCents) {
+    return reject(normalized, 'BELOW_MIN_SUBTOTAL');
   }
 
   const eligible = eligibleLines(cart, coupon.category);

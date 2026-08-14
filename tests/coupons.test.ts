@@ -138,6 +138,38 @@ describe('redeemCoupon — category eligibility', () => {
   });
 });
 
+describe('redeemCoupon — minimum subtotal threshold', () => {
+  it('rejects BELOW_MIN_SUBTOTAL when the gross cart subtotal is below the minimum', () => {
+    const cart = addLine(createCart(), novel, 1); // 3200
+    const coupon: Coupon = { code: 'MIN500', kind: 'fixed', amountCents: 1000, stacking: 'stacks', minSubtotalCents: 50000 };
+    const outcome = redeemCoupon(cart, [coupon], 'MIN500', NOW);
+    expect(outcome).toEqual({ applied: false, code: 'MIN500', reason: 'BELOW_MIN_SUBTOTAL' });
+  });
+
+  it('applies when the gross cart subtotal exactly meets the minimum', () => {
+    const cart = addLine(createCart(), novel, 1); // 3200
+    const coupon: Coupon = { code: 'MIN500', kind: 'fixed', amountCents: 500, stacking: 'stacks', minSubtotalCents: 3200 };
+    const outcome = redeemCoupon(cart, [coupon], 'MIN500', NOW);
+    expect(outcome.applied).toBe(true);
+    expect(outcome.applied && outcome.amountCents).toBe(500);
+  });
+
+  it('measures the minimum against the gross subtotal, not the eligible base', () => {
+    const cart = addLine(addLine(createCart(), coffee, 1), headphones, 1); // gross 4500 + 29900 = 34400
+    const coupon: Coupon = {
+      code: 'FOODMIN',
+      kind: 'percentage',
+      percent: 50,
+      stacking: 'stacks',
+      category: 'food',
+      minSubtotalCents: 30000, // above the food-only eligible base (4500), below the gross subtotal (34400)
+    };
+    const outcome = redeemCoupon(cart, [coupon], 'FOODMIN', NOW);
+    expect(outcome.applied).toBe(true);
+    expect(outcome.applied && outcome.amountCents).toBe(2250); // 50% of 4500
+  });
+});
+
 describe('redeemCoupon — catalog validation', () => {
   const duplicateCatalog: Coupon[] = [
     { code: 'ABC', kind: 'percentage', percent: 10, stacking: 'stacks' },
