@@ -1,4 +1,4 @@
-import type { Cart, Coupon, CouponOutcome, CouponRejectionReason } from '../domain/types.js';
+import type { Cart, CartLine, Coupon, CouponOutcome, CouponRejectionReason, ProductCategory } from '../domain/types.js';
 import { lineSubtotalCents } from '../cart/cart.js';
 import { applyPercent, sumCents } from '../utils/money.js';
 
@@ -29,6 +29,10 @@ function couponAmountCents(coupon: Coupon, baseCents: number): number {
   return coupon.kind === 'percentage' ? applyPercent(baseCents, coupon.percent) : coupon.amountCents;
 }
 
+function eligibleLines(cart: Cart, category: ProductCategory | undefined): readonly CartLine[] {
+  return category === undefined ? cart.lines : cart.lines.filter((line) => line.product.category === category);
+}
+
 function reject(code: string, reason: CouponRejectionReason): CouponOutcome {
   return { applied: false, code, reason };
 }
@@ -45,7 +49,11 @@ export function redeemCoupon(
     return reject(normalized, 'UNKNOWN_CODE');
   }
 
-  const eligible = cart.lines;
+  const eligible = eligibleLines(cart, coupon.category);
+  if (eligible.length === 0) {
+    return reject(normalized, 'NO_ELIGIBLE_ITEMS');
+  }
+
   const base = sumCents(eligible.map(lineSubtotalCents));
 
   return {

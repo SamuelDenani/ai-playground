@@ -64,6 +64,34 @@ describe('redeemCoupon — code normalization', () => {
   });
 });
 
+describe('redeemCoupon — category eligibility', () => {
+  it('restricts the base and eligibleSkus to lines in the coupon category', () => {
+    const cart = addLine(addLine(createCart(), coffee, 1), headphones, 1); // food 4500 + electronics 29900
+    const coupon: Coupon = { code: 'FOOD50', kind: 'percentage', percent: 50, stacking: 'stacks', category: 'food' };
+    const outcome = redeemCoupon(cart, [coupon], 'FOOD50', NOW);
+    expect(outcome).toEqual({
+      applied: true,
+      code: 'FOOD50',
+      amountCents: 2250, // 50% of 4500
+      eligibleSkus: ['FOOD-COFFEE'],
+      suppressedCodes: [],
+    });
+  });
+
+  it('rejects NO_ELIGIBLE_ITEMS when no line matches the category', () => {
+    const cart = addLine(addLine(createCart(), coffee, 1), headphones, 1);
+    const coupon: Coupon = { code: 'BOOK50', kind: 'percentage', percent: 50, stacking: 'stacks', category: 'book' };
+    const outcome = redeemCoupon(cart, [coupon], 'BOOK50', NOW);
+    expect(outcome).toEqual({ applied: false, code: 'BOOK50', reason: 'NO_ELIGIBLE_ITEMS' });
+  });
+
+  it('rejects NO_ELIGIBLE_ITEMS for an empty cart', () => {
+    const coupon: Coupon = { code: 'HALF', kind: 'percentage', percent: 50, stacking: 'stacks' };
+    const outcome = redeemCoupon(createCart(), [coupon], 'HALF', NOW);
+    expect(outcome).toEqual({ applied: false, code: 'HALF', reason: 'NO_ELIGIBLE_ITEMS' });
+  });
+});
+
 describe('redeemCoupon — catalog validation', () => {
   const duplicateCatalog: Coupon[] = [
     { code: 'ABC', kind: 'percentage', percent: 10, stacking: 'stacks' },
