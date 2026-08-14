@@ -14,7 +14,7 @@ function normalizeCode(code: string): string {
 }
 
 function assertPercentCoupon(coupon: Extract<Coupon, { kind: 'percentage' }>): void {
-  if (coupon.percent <= 0) {
+  if (!(coupon.percent > 0)) {
     throw new CouponError(`percent must be within (0, 100]: ${coupon.percent}`);
   }
   if (coupon.percent > 100) {
@@ -63,6 +63,11 @@ function indexCatalog(catalog: readonly Coupon[]): Map<string, Coupon> {
   return index;
 }
 
+/**
+ * Unlike a fixed discount, which caps against the whole cart subtotal, a coupon
+ * caps against its own eligible base — a category-restricted coupon can never
+ * discount more than the lines it actually applies to.
+ */
 function couponAmountCents(coupon: Coupon, baseCents: number): number {
   const raw = coupon.kind === 'percentage' ? applyPercent(baseCents, coupon.percent) : coupon.amountCents;
   return Math.min(raw, baseCents);

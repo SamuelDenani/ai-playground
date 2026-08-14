@@ -200,6 +200,7 @@ describe('redeemCoupon — catalog validation', () => {
     ['percent: -10', -10],
     ['percent: 101', 101],
     ['percent: 150', 150],
+    ['percent: NaN', NaN],
   ])('throws CouponError for %s', (_label, percent) => {
     const cart = addLine(createCart(), headphones, 1);
     const catalog: Coupon[] = [{ code: 'BADPCT', kind: 'percentage', percent, stacking: 'stacks' }];
