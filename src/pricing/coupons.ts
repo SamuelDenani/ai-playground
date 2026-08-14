@@ -38,16 +38,31 @@ function reject(code: string, reason: CouponRejectionReason): CouponOutcome {
   return { applied: false, code, reason };
 }
 
+function windowRejection(coupon: Coupon, nowMs: number): 'NOT_YET_VALID' | 'EXPIRED' | undefined {
+  if (coupon.validFromMs !== undefined && nowMs < coupon.validFromMs) {
+    return 'NOT_YET_VALID';
+  }
+  if (coupon.validUntilMs !== undefined && nowMs > coupon.validUntilMs) {
+    return 'EXPIRED';
+  }
+  return undefined;
+}
+
 export function redeemCoupon(
   cart: Cart,
   catalog: readonly Coupon[],
   code: string,
-  _nowMs: number,
+  nowMs: number,
 ): CouponOutcome {
   const normalized = normalizeCode(code);
   const coupon = indexCatalog(catalog).get(normalized);
   if (!coupon) {
     return reject(normalized, 'UNKNOWN_CODE');
+  }
+
+  const windowReason = windowRejection(coupon, nowMs);
+  if (windowReason) {
+    return reject(normalized, windowReason);
   }
 
   const eligible = eligibleLines(cart, coupon.category);

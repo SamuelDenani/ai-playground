@@ -5,6 +5,7 @@ import { CouponError, redeemCoupon } from '../src/pricing/coupons.js';
 import { coffee, headphones, novel } from './fixtures.js';
 
 const NOW = 1_700_000_000_000;
+const DAY = 86_400_000;
 
 describe('redeemCoupon — percentage happy path', () => {
   it('applies 50% to a single-line cart with no category', () => {
@@ -82,6 +83,30 @@ describe('redeemCoupon — code normalization', () => {
     const coupon: Coupon = { code: 'HALF', kind: 'percentage', percent: 50, stacking: 'stacks' };
     const outcome = redeemCoupon(cart, [coupon], '  nope ', NOW);
     expect(outcome).toEqual({ applied: false, code: 'NOPE', reason: 'UNKNOWN_CODE' });
+  });
+});
+
+describe('redeemCoupon — validity window', () => {
+  const cart = addLine(createCart(), headphones, 1); // 29900
+  const windowCoupon = (window: { validFromMs?: number; validUntilMs?: number }): Coupon =>
+    ({ code: 'WINDOW10', kind: 'percentage', percent: 10, stacking: 'stacks', ...window });
+
+  it.each([
+    ['validFromMs in the future, no validUntilMs', { validFromMs: NOW + DAY }, 'NOT_YET_VALID'] as const,
+    ['validUntilMs in the past, no validFromMs', { validUntilMs: NOW - DAY }, 'EXPIRED'] as const,
+  ])('rejects when %s', (_label, window, reason) => {
+    expect(redeemCoupon(cart, [windowCoupon(window)], 'WINDOW10', NOW)).toEqual({ applied: false, code: 'WINDOW10', reason });
+  });
+
+  it.each([
+    ['validFromMs equal to nowMs (inclusive edge)', { validFromMs: NOW }],
+    ['validUntilMs equal to nowMs (inclusive edge)', { validUntilMs: NOW }],
+    ['both dates set, correctly ordered', { validFromMs: NOW - DAY, validUntilMs: NOW + DAY }],
+    ['neither validFromMs nor validUntilMs set', {}],
+  ])('applies when %s', (_label, window) => {
+    const outcome = redeemCoupon(cart, [windowCoupon(window)], 'WINDOW10', NOW);
+    expect(outcome.applied).toBe(true);
+    expect(outcome.applied && outcome.amountCents).toBe(2990); // 10% of 29900
   });
 });
 
