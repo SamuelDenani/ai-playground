@@ -60,17 +60,19 @@ mode:
      the **feature branch**.
    - Task PR bodies say `Part of #<task>` — never `Closes`. GitHub's closing
      keywords only fire on merges to the default branch, so a `Closes` here
-     would silently never close the issue. The feature→main PR carries the
-     `Closes #<task>` list for every sub-issue plus the RFC.
-   - A task counts as **unblocked when its blockers' task PRs have merged
-     into the feature branch** (`gh pr list --base feat/rfc-<N>-<slug>
-     --state merged`) — do not wait for the blocker issues to close; they
-     close via the feature→main PR.
+     would silently never close the issue. Instead, the issue is closed
+     **explicitly** when its PR merges into the feature branch — `/babysit-pr`
+     does it (`gh issue close <task> -c "done in #<pr>, merged into
+     feat/rfc-<N>-<slug>"`). The sub-issue tracks the unit of work; the RFC
+     staying open is what says "not on main yet".
+   - "Unblocked" therefore means the same thing everywhere: **all blocker
+     issues closed.** If a blocker's PR merged but its issue is still open
+     (a babysit tick was missed), close it now and proceed.
 4. **Feature→main PR**: as soon as the first task PR merges into the feature
    branch (a PR needs commits to exist), open it as a **draft** — title from
-   the RFC, body linking the RFC, listing sub-issues, and carrying all the
-   `Closes` lines. It stays draft until every sub-issue's PR is merged; it
-   is babysat like any other PR.
+   the RFC, body carrying `Closes #<RFC>` and linking the sub-issues (they
+   close individually as their PRs merge). It stays draft until every
+   sub-issue's PR is merged; it is babysat like any other PR.
 5. **Report**: which tasks ran (PR links), which are still blocked and on
    what, and the next command — more `/execute-issue <RFC>` runs after
    merges, or `/loop /babysit-pr <n>` for the open PRs.
@@ -80,8 +82,9 @@ mode:
 Stop and report (do not proceed) if any of these fail:
 
 - The issue lacks the `task` label, or has no parent RFC.
-- The task is not unblocked — an OPEN blocker outside feature-branch mode,
-  or an unmerged blocker PR inside it.
+- The task is not unblocked — any `blockedBy` issue still OPEN (in
+  feature-branch mode, close a blocker whose PR already merged, then
+  proceed).
 - The working tree is not clean (`git status`).
 
 ## 4. Choose the base branch

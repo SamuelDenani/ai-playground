@@ -20,7 +20,11 @@ gh pr view <N> --comments   # quality-gate sticky comment + Claude review
 
 ## Act — first matching rule wins
 
-1. **PR merged or closed** → report the outcome and stop the loop.
+1. **PR merged or closed** → if it merged into a feature branch, close its
+   task issue explicitly — closing keywords only fire on the default branch:
+   `gh issue close <task> -c "done in #<pr>, merged into <feature-branch>"`.
+   This is what unblocks dependent tasks. Then report the outcome and stop
+   the loop.
 2. **Checks still running** → no action. Wait roughly one CI duration.
 3. **Quality gate red** → the sticky PR comment (same content as
    `reports/quality-gate.json` in the `quality-reports-*` artifact) lists

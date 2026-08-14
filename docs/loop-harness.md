@@ -43,9 +43,10 @@ Ready PR, gate green, reviews addressed → human merges
   `feat/rfc-<N>-<slug>` and its PR targets it. Branch naming:
   `task/<N>-<slug>`.
 - **Closing keywords only fire on the default branch**: task PRs against a
-  feature branch say `Part of #<task>`; the feature→main PR carries all the
-  `Closes` lines. Inside a feature branch, "unblocked" means the blocker's
-  task PR merged into the feature branch — not the blocker issue closed.
+  feature branch say `Part of #<task>`, and the babysit loop closes the task
+  issue explicitly when its PR merges into the feature branch. "Unblocked"
+  therefore always means the same thing: all blocker issues closed. The
+  feature→main PR carries `Closes #<RFC>`.
 - **Draft until ready**: PRs open as drafts. The quality gate runs on drafts
   (cheap, mechanical signal for the babysitting loop); the Claude review
   workflow skips drafts and runs on `ready_for_review`.
