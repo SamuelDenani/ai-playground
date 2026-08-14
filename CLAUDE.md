@@ -1,7 +1,9 @@
 # ai-playground
 
 A TypeScript pricing engine used as the subject for a CI quality gate built for
-agentic development. See `docs/quality-gate.md` for how the gate works.
+agentic development. See `docs/quality-gate.md` for how the gate works, and
+`docs/loop-harness.md` for how work flows from an RFC issue to a merged PR
+(the `/grill-rfc`, `/execute-issue`, and `/babysit-pr` skills).
 
 ## Commands
 
