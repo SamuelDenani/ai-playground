@@ -110,9 +110,14 @@ each other or the acceptance criteria, steps that mandate something the
 quality gate treats as a defect, later steps that touch files earlier steps
 create. Push back to the planner on what you find.
 
-Then create `docs/specs/issue-<N>.ledger.md` — the execution ledger. Session
-memory does not survive compaction; the ledger is the recovery map. It gets
-one line per event, appended as they happen:
+Then create the execution ledger at
+`~/.claude/loop-ledgers/<owner>/<repo>/issue-<N>.md` (`mkdir -p` the
+directory). It is orchestrator-internal scratch — never committed, never
+inside the repo: it would pollute the spec folder and interleave bookkeeping
+commits with step commits. Being user-level and keyed by repo, it survives
+compaction, session crashes, and worktree deletion. Session memory does not
+survive compaction; the ledger is the recovery map. It gets one line per
+event, appended as they happen:
 
 ```
 # Ledger — issue #<N>, branch task/<N>-<slug>, base <base>
@@ -122,12 +127,16 @@ Ruling: <what you decided> — <why> — <what it costs if wrong>
 Step 2: complete (commits <c7>..<e7>, 1 minor deferred)
 ```
 
-On resume (fresh session, post-compaction): trust the ledger and `git log`
-over your recollection — steps with a `complete` line are DONE, never
-re-dispatch them.
+On resume (fresh session, post-compaction): check for this ledger before
+planning — if it exists and names your issue, trust it and `git log` over
+your recollection: steps with a `complete` line are DONE, never re-dispatch
+them.
 
-Commit spec + ledger (`docs: add spec for #<N>`) and link the spec on the
-issue with `gh issue comment`.
+Commit the spec (`docs: add spec for #<N>`) and link it on the issue with
+`gh issue comment`. Everything a human needs still reaches durable ground:
+rulings land in the PR body, milestones in commits and the PR conversation.
+Delete the ledger when the task's PR merges — the git history is the record
+then.
 
 ## 6. Implement — the step loop
 
