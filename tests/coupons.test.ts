@@ -194,4 +194,43 @@ describe('redeemCoupon — catalog validation', () => {
     expect(() => redeemCoupon(cart, catalog, 'SAME', NOW)).toThrow(CouponError);
     expect(() => redeemCoupon(cart, catalog, 'SAME', NOW)).toThrow(/duplicate/);
   });
+
+  it.each([
+    ['percent: 0', 0],
+    ['percent: -10', -10],
+    ['percent: 101', 101],
+    ['percent: 150', 150],
+  ])('throws CouponError for %s', (_label, percent) => {
+    const cart = addLine(createCart(), headphones, 1);
+    const catalog: Coupon[] = [{ code: 'BADPCT', kind: 'percentage', percent, stacking: 'stacks' }];
+    expect(() => redeemCoupon(cart, catalog, 'BADPCT', NOW)).toThrow(CouponError);
+    expect(() => redeemCoupon(cart, catalog, 'BADPCT', NOW)).toThrow(/percent/);
+  });
+
+  it.each([
+    ['amountCents: 10.5', 10.5],
+    ['amountCents: 0', 0],
+    ['amountCents: -500', -500],
+  ])('throws CouponError for %s', (_label, amountCents) => {
+    const cart = addLine(createCart(), headphones, 1);
+    const catalog: Coupon[] = [{ code: 'BADFIXED', kind: 'fixed', amountCents, stacking: 'stacks' }];
+    expect(() => redeemCoupon(cart, catalog, 'BADFIXED', NOW)).toThrow(CouponError);
+    expect(() => redeemCoupon(cart, catalog, 'BADFIXED', NOW)).toThrow(/amountCents/);
+  });
+
+  it('throws CouponError when validFromMs is after validUntilMs', () => {
+    const cart = addLine(createCart(), headphones, 1);
+    const catalog: Coupon[] = [
+      {
+        code: 'INVERTED',
+        kind: 'percentage',
+        percent: 10,
+        stacking: 'stacks',
+        validFromMs: NOW + DAY,
+        validUntilMs: NOW - DAY,
+      },
+    ];
+    expect(() => redeemCoupon(cart, catalog, 'INVERTED', NOW)).toThrow(CouponError);
+    expect(() => redeemCoupon(cart, catalog, 'INVERTED', NOW)).toThrow(/validFrom/);
+  });
 });

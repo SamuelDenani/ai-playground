@@ -13,9 +13,47 @@ function normalizeCode(code: string): string {
   return code.trim().toUpperCase();
 }
 
+function assertPercentCoupon(coupon: Extract<Coupon, { kind: 'percentage' }>): void {
+  if (coupon.percent <= 0) {
+    throw new CouponError(`percent must be within (0, 100]: ${coupon.percent}`);
+  }
+  if (coupon.percent > 100) {
+    throw new CouponError(`percent must be within (0, 100]: ${coupon.percent}`);
+  }
+}
+
+function assertFixedCoupon(coupon: Extract<Coupon, { kind: 'fixed' }>): void {
+  if (!Number.isInteger(coupon.amountCents)) {
+    throw new CouponError(`amountCents must be a positive integer: ${coupon.amountCents}`);
+  }
+  if (coupon.amountCents <= 0) {
+    throw new CouponError(`amountCents must be a positive integer: ${coupon.amountCents}`);
+  }
+}
+
+function assertWindow(coupon: Coupon): void {
+  if (
+    coupon.validFromMs !== undefined &&
+    coupon.validUntilMs !== undefined &&
+    coupon.validFromMs > coupon.validUntilMs
+  ) {
+    throw new CouponError(`validFromMs must not be after validUntilMs: ${coupon.validFromMs} > ${coupon.validUntilMs}`);
+  }
+}
+
+function assertCoupon(coupon: Coupon): void {
+  assertWindow(coupon);
+  if (coupon.kind === 'percentage') {
+    assertPercentCoupon(coupon);
+  } else {
+    assertFixedCoupon(coupon);
+  }
+}
+
 function indexCatalog(catalog: readonly Coupon[]): Map<string, Coupon> {
   const index = new Map<string, Coupon>();
   for (const coupon of catalog) {
+    assertCoupon(coupon);
     const normalized = normalizeCode(coupon.code);
     if (index.has(normalized)) {
       throw new CouponError(`duplicate coupon code in catalog: ${normalized}`);
