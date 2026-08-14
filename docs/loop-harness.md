@@ -14,7 +14,13 @@ RFC issue (label: rfc)
   │  dependencies (native parent/sub-issue + blocked-by relationships)
   ▼
 Task sub-issue (label: task)
-  │  /execute-issue <N> — orchestrator session:
+  │  /execute-issue <N> — accepts a task OR the RFC itself.
+  │  RFC with >1 sub-issue or any blocked-by edge → feature branch
+  │  (feat/rfc-<N>-<slug>): task PRs target it ("Part of #task"), and the
+  │  feature branch becomes ONE draft PR to main carrying every "Closes".
+  │  The user chooses: parallelize unblocked tasks (background orchestrators
+  │  in worktrees) or run the next unblocked one sequentially.
+  │  Per task, the orchestrator session:
   │    planner agent (Opus)  → docs/specs/issue-<N>.md, committed
   │    coder agents (Sonnet) → one fresh agent per plan step, strict TDD,
   │                            one commit per step
@@ -33,8 +39,13 @@ Ready PR, gate green, reviews addressed → human merges
 ## Rules of the loop
 
 - **Base branch**: a task with no open `blockedBy` always branches from
-  `origin/main`. A task continuing an in-flight feature branches from that
-  feature branch. Branch naming: `task/<N>-<slug>`.
+  `origin/main`. A task inside a feature-branch RFC branches from
+  `feat/rfc-<N>-<slug>` and its PR targets it. Branch naming:
+  `task/<N>-<slug>`.
+- **Closing keywords only fire on the default branch**: task PRs against a
+  feature branch say `Part of #<task>`; the feature→main PR carries all the
+  `Closes` lines. Inside a feature branch, "unblocked" means the blocker's
+  task PR merged into the feature branch — not the blocker issue closed.
 - **Draft until ready**: PRs open as drafts. The quality gate runs on drafts
   (cheap, mechanical signal for the babysitting loop); the Claude review
   workflow skips drafts and runs on `ready_for_review`.

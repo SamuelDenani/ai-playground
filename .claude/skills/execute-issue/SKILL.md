@@ -1,22 +1,24 @@
 ---
 name: execute-issue
-description: Execute a task sub-issue end to end - plan (planner agent), implement step by step with TDD (coder agents), review each step and the whole branch (reviewer agent), and open a draft PR. You act as the orchestrator; agents do the work. Usage - /execute-issue <issue-number>.
+description: Execute a task sub-issue or a whole RFC. For a task - plan (planner agent), implement step by step with TDD (coder agents), review each step and the whole branch (reviewer agent), open a draft PR. For an RFC - resolve its sub-issues, set up a feature branch when needed, and run its tasks. You act as the orchestrator; agents do the work. Usage - /execute-issue <issue-number>.
 ---
 
-# Execute a task issue
+# Execute an issue
 
-The argument is a `task` sub-issue number. You are the orchestrator: you
-gather context, dispatch the `planner`, `coder`, and `reviewer` agents,
-verify their work, and open the draft PR. You never write implementation
-code yourself — orchestrator fixes skip review and pollute your context.
+The argument is an issue number — either a `task` sub-issue or an `rfc`
+issue. You are the orchestrator: you gather context, dispatch the `planner`,
+`coder`, and `reviewer` agents, verify their work, and open draft PRs. You
+never write implementation code yourself — orchestrator fixes skip review
+and pollute your context.
 
-**Continuous execution.** Once the plan is accepted, run all steps without
+**Continuous execution.** Once a plan is accepted, run all its steps without
 pausing to check in. Ambiguities and small plan defects are yours to rule on:
 decide, record the ruling in the ledger, keep going. Stop only for: a
 destructive/irreversible action, a security-sensitive action, or a plan so
-broken that every path forward is a guess.
+broken that every path forward is a guess. The one sanctioned question is the
+parallelize-or-sequential choice in RFC mode below.
 
-## 1. Gather and guard
+## 1. Resolve the argument
 
 Fetch the issue with its relationships (write the query to a temp file, use
 `-F query=@file` — inline quoting breaks in fish):
@@ -26,31 +28,76 @@ gh api graphql -F query='query { repository(owner:"<owner>", name:"<repo>") { is
   title body url labels(first:10){nodes{name}}
   parent { number title }
   blockedBy(first:10) { nodes { number title state } }
+  subIssues(first:30) { nodes { number title state
+    blockedBy(first:10) { nodes { number state } } } }
 } } }'
 ```
+
+- **`task` label** → run the Task flow (section 3 onward) for this issue.
+- **`rfc` label** → RFC mode, section 2.
+- Neither label, or a `task` with no parent RFC → stop and report.
+
+## 2. RFC mode
+
+Map the open sub-issues and their dependency edges.
+
+**Single open sub-issue and no dependency edges** → run the Task flow on it
+directly: branch from `origin/main`, PR targets `main` with `Closes #<task>`.
+
+**More than one sub-issue OR any `blockedBy` edge in scope** → feature-branch
+mode:
+
+1. **Feature branch**: ensure `feat/rfc-<N>-<slug>` exists — create it from
+   `origin/main` and push it if not. Every task PR targets this branch; the
+   branch itself becomes one PR to `main` at the end.
+2. **Ask the user** (the only pause): run the currently-unblocked tasks
+   **in parallel** (one background orchestrator per task, each in its own
+   worktree, each following the Task flow) or **sequentially** (next
+   unblocked task, one at a time, in this session)?
+3. **Execute** accordingly. In feature-branch mode the Task flow changes in
+   exactly three ways:
+   - Task branches are cut from the **feature branch**, and task PRs target
+     the **feature branch**.
+   - Task PR bodies say `Part of #<task>` — never `Closes`. GitHub's closing
+     keywords only fire on merges to the default branch, so a `Closes` here
+     would silently never close the issue. The feature→main PR carries the
+     `Closes #<task>` list for every sub-issue plus the RFC.
+   - A task counts as **unblocked when its blockers' task PRs have merged
+     into the feature branch** (`gh pr list --base feat/rfc-<N>-<slug>
+     --state merged`) — do not wait for the blocker issues to close; they
+     close via the feature→main PR.
+4. **Feature→main PR**: as soon as the first task PR merges into the feature
+   branch (a PR needs commits to exist), open it as a **draft** — title from
+   the RFC, body linking the RFC, listing sub-issues, and carrying all the
+   `Closes` lines. It stays draft until every sub-issue's PR is merged; it
+   is babysat like any other PR.
+5. **Report**: which tasks ran (PR links), which are still blocked and on
+   what, and the next command — more `/execute-issue <RFC>` runs after
+   merges, or `/loop /babysit-pr <n>` for the open PRs.
+
+## 3. Task flow — guard
 
 Stop and report (do not proceed) if any of these fail:
 
 - The issue lacks the `task` label, or has no parent RFC.
-- Any `blockedBy` issue is still OPEN — the task is not ready.
+- The task is not unblocked — an OPEN blocker outside feature-branch mode,
+  or an unmerged blocker PR inside it.
 - The working tree is not clean (`git status`).
 
-## 2. Choose the base branch
+## 4. Choose the base branch
 
 ```bash
 git fetch origin
 ```
 
-- **Default: branch from `origin/main`.** A task with no dependencies always
-  starts from main.
-- **Feature-branch flow**: if a blocking (now closed) task's PR was merged
-  into a feature branch rather than main — check with
-  `gh pr list --state merged --search "<blocker-number> in:body" --json baseRefName,headRefName`
-  — base this task on that same feature branch.
+- **Feature-branch mode** (or the parent RFC already has an active
+  `feat/rfc-<N>-*` branch): cut from the feature branch, PR targets it.
+- **Otherwise, default: branch from `origin/main`**, PR targets `main`. A
+  task with no dependencies always starts from main.
 
 Create the branch: `task/<N>-<short-slug>` from the chosen base.
 
-## 3. Plan, then start the ledger
+## 5. Plan, then start the ledger
 
 Dispatch the **planner** agent with the issue number, body, parent RFC, and
 chosen base branch. It writes `docs/specs/issue-<N>.md`.
@@ -79,7 +126,7 @@ re-dispatch them.
 Commit spec + ledger (`docs: add spec for #<N>`) and link the spec on the
 issue with `gh issue comment`.
 
-## 4. Implement — the step loop
+## 6. Implement — the step loop
 
 For each plan step, in order:
 
@@ -105,7 +152,7 @@ For each plan step, in order:
    deferred and let the final review triage.
 5. Append the step's completion line to the ledger and move on.
 
-## 5. Gate locally, then final review
+## 7. Gate locally, then final review
 
 Run `npm run quality`. Iterate with coder agents until the gate is green —
 `reports/quality-gate.json` lists every blocker with `file:line` evidence.
@@ -117,25 +164,26 @@ must be fixed before the PR. If it returns findings: ONE fix dispatch with
 the complete list (not one fixer per finding), one scoped re-review,
 adjudicate residuals. Re-run `npm run quality` after fixes.
 
-## 6. Open the draft PR
+## 8. Open the draft PR
 
 ```bash
 git push -u origin task/<N>-<slug>
-gh pr create --draft --base <base-branch> \
+gh pr create --draft --base <target-branch> \
   --title "<type>: <task title> (#<N>)" \
   --body-file pr-body.md
 ```
 
-PR body: what and why (from the spec), `Closes #<N>`, link to the spec file,
-plan recap with per-step commits, **"Rulings I made"** — every `Ruling:` line
-from the ledger, in order, each with what it costs if wrong (this is the only
-place your decisions reach the human) — and any deferred minors consciously
-left.
+PR body: what and why (from the spec), the issue link — `Closes #<N>` when
+targeting `main`, `Part of #<N>` when targeting a feature branch — link to
+the spec file, plan recap with per-step commits, **"Rulings I made"** — every
+`Ruling:` line from the ledger, in order, each with what it costs if wrong
+(this is the only place your decisions reach the human) — and any deferred
+minors consciously left.
 
 The PR **stays draft** — promotion to ready happens in `/babysit-pr` once the
 CI gate is green. Never merge anything yourself.
 
-## 7. Hand off
+## 9. Hand off
 
-Final message: PR URL, branch, base, gate status, the rulings list, and the
-next command: `/loop /babysit-pr <pr-number>`.
+Final message: PR URL(s), branch, base, gate status, the rulings list, and
+the next command: `/loop /babysit-pr <pr-number>`.
