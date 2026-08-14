@@ -54,7 +54,10 @@ mode:
    **in parallel** (one background orchestrator per task, each in its own
    worktree, each following the Task flow) or **sequentially** (next
    unblocked task, one at a time, in this session)?
-3. **Execute** accordingly. In feature-branch mode the Task flow changes in
+3. **Execute** accordingly, creating one **native task** (TaskCreate) per
+   sub-issue first — `#<n>: <title>` — and updating it (in_progress →
+   completed) as each one runs. The task list is the user's live view of
+   where the RFC stands. In feature-branch mode the Task flow changes in
    exactly three ways:
    - Task branches are cut from the **feature branch**, and task PRs target
      the **feature branch**.
@@ -138,14 +141,23 @@ rulings land in the PR body, milestones in commits and the PR conversation.
 Delete the ledger when the task's PR merges — the git history is the record
 then.
 
+**Mirror the accepted plan into native tasks** (TaskCreate): one task per
+plan step (`Step <n>: <goal>`) plus one each for `Quality gate`,
+`Final review`, and `Open draft PR`. The ledger is the durable record; the
+task list is the user's live view of where you are — keep them in sync for
+the rest of the run (in_progress when a step's coder is dispatched,
+completed when its ledger line is written). On resume, rebuild the task
+list from the ledger before continuing.
+
 ## 6. Implement — the step loop
 
 For each plan step, in order:
 
-1. **Record BASE** (`git rev-parse HEAD`), then dispatch a **fresh coder
-   agent** with: the spec path, the step number, and the step text — not the
-   session's history, not prior steps' summaries. One step per agent, except
-   several tiny same-shape edits, which batch into one dispatch.
+1. **Record BASE** (`git rev-parse HEAD`), mark the step's native task
+   in_progress, then dispatch a **fresh coder agent** with: the spec path,
+   the step number, and the step text — not the session's history, not prior
+   steps' summaries. One step per agent, except several tiny same-shape
+   edits, which batch into one dispatch.
 2. When it returns, **verify independently**: run the step's verification
    command yourself. Never mark a step done on the agent's word alone.
 3. **Review the step**: dispatch the **reviewer** agent scoped to this
@@ -162,7 +174,8 @@ For each plan step, in order:
    the next step's dispatch. Every ruling is a ledger line; silent discards
    are forbidden. Minor findings never enter the loop — ledger them as
    deferred and let the final review triage.
-5. Append the step's completion line to the ledger and move on.
+5. Append the step's completion line to the ledger, mark its native task
+   completed, and move on.
 
 ## 7. Gate locally, then final review
 
