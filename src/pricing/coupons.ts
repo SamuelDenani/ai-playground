@@ -26,7 +26,8 @@ function indexCatalog(catalog: readonly Coupon[]): Map<string, Coupon> {
 }
 
 function couponAmountCents(coupon: Coupon, baseCents: number): number {
-  return coupon.kind === 'percentage' ? applyPercent(baseCents, coupon.percent) : coupon.amountCents;
+  const raw = coupon.kind === 'percentage' ? applyPercent(baseCents, coupon.percent) : coupon.amountCents;
+  return Math.min(raw, baseCents);
 }
 
 function eligibleLines(cart: Cart, category: ProductCategory | undefined): readonly CartLine[] {

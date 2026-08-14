@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Coupon } from '../src/domain/types.js';
 import { addLine, createCart } from '../src/cart/cart.js';
 import { CouponError, redeemCoupon } from '../src/pricing/coupons.js';
-import { coffee, headphones } from './fixtures.js';
+import { coffee, headphones, novel } from './fixtures.js';
 
 const NOW = 1_700_000_000_000;
 
@@ -44,6 +44,27 @@ describe('redeemCoupon — fixed happy path', () => {
     const outcome = redeemCoupon(cart, [coupon], 'FLAT20', NOW);
     expect(outcome.applied).toBe(true);
     expect(outcome.applied && outcome.amountCents).toBe(2000);
+  });
+
+  it('clamps a fixed amount to the eligible category base, not the cart subtotal', () => {
+    const cart = addLine(addLine(createCart(), novel, 1), headphones, 1); // book 3200 + electronics 29900
+    const coupon: Coupon = { code: 'BOOK100', kind: 'fixed', amountCents: 10000, stacking: 'stacks', category: 'book' };
+    const outcome = redeemCoupon(cart, [coupon], 'BOOK100', NOW);
+    expect(outcome).toEqual({
+      applied: true,
+      code: 'BOOK100',
+      amountCents: 3200, // clamped to the book line, not the 33100 cart subtotal
+      eligibleSkus: ['BOOK-NOVEL'],
+      suppressedCodes: [],
+    });
+  });
+
+  it('clamps a fixed amount to the cart subtotal when there is no category', () => {
+    const cart = addLine(createCart(), novel, 1); // 3200
+    const coupon: Coupon = { code: 'BIG100', kind: 'fixed', amountCents: 10000, stacking: 'stacks' };
+    const outcome = redeemCoupon(cart, [coupon], 'BIG100', NOW);
+    expect(outcome.applied).toBe(true);
+    expect(outcome.applied && outcome.amountCents).toBe(3200);
   });
 });
 
