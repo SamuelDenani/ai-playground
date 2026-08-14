@@ -42,3 +42,33 @@ export interface PriceBreakdown {
   readonly shippingCents: number;
   readonly totalCents: number;
 }
+
+interface CouponBase {
+  readonly code: string;
+  readonly stacking: 'stacks' | 'exclusive';
+  readonly validFromMs?: number;
+  readonly validUntilMs?: number;
+  readonly minSubtotalCents?: number;
+  readonly category?: ProductCategory;
+}
+
+export type Coupon =
+  | (CouponBase & { readonly kind: 'percentage'; readonly percent: number })
+  | (CouponBase & { readonly kind: 'fixed'; readonly amountCents: number });
+
+export type CouponRejectionReason =
+  | 'UNKNOWN_CODE'
+  | 'NOT_YET_VALID'
+  | 'EXPIRED'
+  | 'BELOW_MIN_SUBTOTAL'
+  | 'NO_ELIGIBLE_ITEMS';
+
+export type CouponOutcome =
+  | {
+      readonly applied: true;
+      readonly code: string;
+      readonly amountCents: number;
+      readonly eligibleSkus: readonly string[];
+      readonly suppressedCodes: readonly string[];
+    }
+  | { readonly applied: false; readonly code: string; readonly reason: CouponRejectionReason };
