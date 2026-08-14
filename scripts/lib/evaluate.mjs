@@ -61,20 +61,25 @@ function checkRatchet(policy, current, baseline, unit) {
   const direction = policy.direction ?? 'lower-better';
   const tolerance = policy.tolerance ?? 0;
 
+  // The baseline and current values already have their own report columns;
+  // the reason only carries what they don't show — the delta and the margin.
+  const drift = Math.abs(current - baseline);
   if (isWorse(direction, current, baseline, tolerance)) {
-    const drift = Math.abs(current - baseline);
     return {
       status: policy.onRegression === 'warn' ? STATUS.WARN : STATUS.BLOCK,
-      reason: `regressed from ${format(baseline, unit)} to ${format(current, unit)} (${format(drift, unit)} worse than baseline, tolerance ${format(tolerance, unit)})`,
+      reason: `regressed ${format(drift, unit)} (tolerance ${format(tolerance, unit)})`,
     };
   }
   if (isBetter(direction, current, baseline)) {
     return {
       status: STATUS.IMPROVED,
-      reason: `improved from ${format(baseline, unit)} to ${format(current, unit)}`,
+      reason: `improved ${format(drift, unit)}`,
     };
   }
-  return { status: STATUS.PASS, reason: `holding at ${format(current, unit)}` };
+  return {
+    status: STATUS.PASS,
+    reason: drift === 0 ? 'holding' : `within tolerance (${format(drift, unit)} off baseline)`,
+  };
 }
 
 function evaluateMetric(id, policy, current, baseline) {
