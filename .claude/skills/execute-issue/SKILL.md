@@ -76,9 +76,11 @@ mode:
    the RFC, body carrying `Closes #<RFC>` and linking the sub-issues (they
    close individually as their PRs merge). It stays draft until every
    sub-issue's PR is merged; it is babysat like any other PR.
-5. **Report**: which tasks ran (PR links), which are still blocked and on
-   what, and the next command — more `/execute-issue <RFC>` runs after
-   merges, or `/loop /babysit-pr <n>` for the open PRs.
+5. **Babysit and report**: start babysitting the open PRs yourself — invoke
+   the `loop` skill with `/babysit-pr <n> [<n2> ...]` (one loop covers them
+   all). Then report: which tasks ran (PR links), which are still blocked
+   and on what, and that more `/execute-issue <RFC>` runs unlock after
+   merges.
 
 ## 3. Task flow — guard
 
@@ -208,7 +210,12 @@ minors consciously left.
 The PR **stays draft** — promotion to ready happens in `/babysit-pr` once the
 CI gate is green. Never merge anything yourself.
 
-## 9. Hand off
+## 9. Start babysitting
 
-Final message: PR URL(s), branch, base, gate status, the rulings list, and
-the next command: `/loop /babysit-pr <pr-number>`.
+Opening the PR is not the end of the job — the loop is. Start it yourself:
+invoke the `loop` skill with `/babysit-pr <pr-number>` (no interval — let it
+self-pace against CI duration). Do not hand the command back to the user.
+
+Then the final message: PR URL(s), branch, base, gate status, the rulings
+list, and a note that babysitting is now running and will report as the PR
+progresses.
