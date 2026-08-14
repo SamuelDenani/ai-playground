@@ -21,7 +21,7 @@ describe('redeemCoupon — percentage happy path', () => {
   });
 
   it('lists every SKU in cart order when there is no category', () => {
-    const cart = addLine(addLine(createCart(), headphones, 1), coffee, 1); // 29900 + 34400
+    const cart = addLine(addLine(createCart(), headphones, 1), coffee, 1); // 29900 + 4500
     const coupon: Coupon = { code: 'HALF', kind: 'percentage', percent: 50, stacking: 'stacks' };
     const outcome = redeemCoupon(cart, [coupon], 'HALF', NOW);
     expect(outcome.applied).toBe(true);

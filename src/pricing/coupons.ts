@@ -9,7 +9,7 @@ export class CouponError extends Error {
   }
 }
 
-export function normalizeCode(code: string): string {
+function normalizeCode(code: string): string {
   return code.trim().toUpperCase();
 }
 
